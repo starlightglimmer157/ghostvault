@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "hybridai-9cd16"
+  },
+  "targets": {
+    "hybridai-9cd16": {
+      "hosting": {
+        "ghostvault": [
+          "ghostvault"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

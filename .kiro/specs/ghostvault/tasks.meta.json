@@ -1,0 +1,214 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Set up project structure and configuration": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615750259
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615766823
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615872759
+      }
+    ],
+    "2.1 Create firebase.ts module with Firebase initialization": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615750909
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615876135
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795617471323
+      }
+    ],
+    "4.1 Create hybridAi.ts module with type definitions": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615751047
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615879125
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795617474471
+      }
+    ],
+    "4.2 Implement runLocalScan function with regex detection": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615751178
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795617481236
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795618289008
+      }
+    ],
+    "4.4 Add on-device Gemini Nano detection to runLocalScan": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615751311
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795618302530
+      }
+    ],
+    "4.5 Implement graceful degradation for Gemini Nano failures": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615751510
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795618305739
+      }
+    ],
+    "5.1 Implement tokenizeText function": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615751744
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795617485085
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795618292459
+      }
+    ],
+    "5.2 Implement rehydrateText function and escapeRegex helper": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615752695
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795617488709
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795618295904
+      }
+    ],
+    "6.1 Implement runCloudAudit function and cloud response validation": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615753455
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795617492136
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795618299176
+      }
+    ],
+    "8.1 Create sampleContracts.ts with all 3 sample contracts": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615753836
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615882654
+      },
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795617477622
+      }
+    ],
+    "9.1 Create App.tsx with full state management, handlers, and network monitoring": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615754343
+      }
+    ],
+    "10.1 Create Navbar.tsx with sample preset pills and Hybrid Telemetry Pill": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615754836
+      }
+    ],
+    "11.1 Create Column1_RawInput.tsx, EntityReviewList.tsx, and custom entity input": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615755528
+      }
+    ],
+    "12.1 Create Column2_SanitizedPayload.tsx and PayloadInspector.tsx": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615756098
+      }
+    ],
+    "13.1 Create Column3_AuditReport.tsx and all audit visualization subcomponents": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615756994
+      }
+    ],
+    "14.1 Wire error handling, offline states, and dark workstation styling": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615757689
+      }
+    ],
+    "18.1 Create README.md, .env.example, and Apache 2.0 LICENSE": [
+      {
+        "executionId": "b52a22b0-acf6-403c-a6b1-01cbf9ca2af4",
+        "chatSessionId": "sess_8782f87a-f1a3-4518-8f60-2545f1ac3459",
+        "timestamp": 1795615758265
+      }
+    ]
+  }
+}
