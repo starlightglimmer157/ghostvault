@@ -4,8 +4,6 @@
 
 GhostVault is a local-first contract analysis workbench that redacts Personally Identifiable Information (PII) on-device before any cloud transmission.
 
----
-
 ## 🏗️ Hybrid AI Privacy Architecture (Zero Browser Storage Persistence)
 
 ```text
@@ -41,6 +39,7 @@ GhostVault is a local-first contract analysis workbench that redacts Personally 
 ```
 
 ### Key Privacy Guarantees
+
 - ✅ **Zero persistence:** No browser storage APIs (`localStorage`, `sessionStorage`, `indexedDB`, or `document.cookie`) are used anywhere in `src/`.
 - ✅ **Zero raw PII in cloud:** Only tokenized `sanitizedText` leaves the browser.
 - ✅ **User-controlled rehydration:** Real values never leave React memory unless explicitly toggled for local review or export.
@@ -51,6 +50,7 @@ GhostVault is a local-first contract analysis workbench that redacts Personally 
 ## ⚡ Getting Started
 
 ### 1. Run Locally
+
 ```bash
 # Clone & install
 git clone [https://github.com/starlightglimmer157/ghostvault.git](https://github.com/starlightglimmer157/ghostvault.git)
@@ -63,17 +63,21 @@ cp .env.example .env
 # Start dev server (opens http://localhost:5173)
 npm run dev
 ```
-*No Firebase configuration? The local redaction pipeline (Steps 1–4) works fully offline.*
+
+No Firebase configuration? The local redaction pipeline (Steps 1–4) works fully offline.
 
 ### 2. Enable Chrome On-Device Gemini Nano (Full Local NER)
+
 1. Open `chrome://flags` in Chrome 127+.
-2. Search **Prompt API for Gemini Nano** → set to **Enabled**.
-3. Search **Summarization API for Gemini Nano** → set to **Enabled**.
+2. Search `chrome://flags/#optimization-guide-on-device-model` → set to **Enabled BypassPerfRequirement**.
+3. Search `chrome://flags/#prompt-api-for-gemini-nano` → set to **Enabled**.
 4. Relaunch Chrome and reload GhostVault to see the **Gemini Nano (On-Device)** badge in Step 2.
 
 ### 3. Fallback Privacy Guard
+
 In browsers without Chrome Nano (Firefox, Safari, or Chrome without flags):
-1. Load a contract containing names or addresses and run **1. Scan Locally (On-Device)**.
+
+1. Load a contract containing names or addresses and run **Scan Locally (On-Device)**.
 2. Click **2. Approve & Run Cloud Audit** — GhostVault intercepts the request with a warning banner blocking unmasked PII unless you explicitly choose **Override & Send Anyway**.
 
 ---
@@ -82,13 +86,13 @@ In browsers without Chrome Nano (Firefox, Safari, or Chrome without flags):
 
 | Step | Action | Result |
 | :--- | :--- | :--- |
-| **1** | Open [ghostvault.web.app](https://ghostvault.web.app) | Landing page with **Launch Workbench** |
-| **2** | Load a sample contract or upload `.pdf` / `.docx` / `.txt` / `.md` / `.csv` / `.json` | Client-side ingestion into React RAM |
-| **3** | Run **1. Scan Locally (On-Device)** | Entities tokenized into `[PERSON_1]`, `[ADDRESS_1]`, `[EMAIL_1]`, etc. |
-| **4** | Click **2. Approve & Run Cloud Audit** | Risk gauge, risky clauses, hidden traps, and negotiation tips generated |
-| **5** | Toggle Rehydration (`👁`) | Swaps `[TOKEN_N]` ↔ real values locally |
-| **6** | Export Report (`PDF` / `Markdown`) | Downloads formatted audit report |
-| **7** | Open **Audit Logs** (`/logs`) | Inspect pipeline latency telemetry & export CSV |
+| 1 | Open [ghostvault.web.app](https://ghostvault.web.app) | Landing page with **Launch Workbench** |
+| 2 | Load a sample contract or upload `.pdf` / `.docx` / `.txt` / `.md` / `.csv` / `.json` | Client-side ingestion into React RAM |
+| 3 | Run **Scan Locally (On-Device)** | Entities tokenized into `[PERSON_1]`, `[ADDRESS_1]`, `[EMAIL_1]`, etc. |
+| 4 | Click **2. Approve & Run Cloud Audit** | Risk gauge, risky clauses, hidden traps, and negotiation tips generated |
+| 5 | Toggle Rehydration (`👁`) | Swaps `[TOKEN_N]` ↔ real values locally |
+| 6 | Export Report (`PDF` / `Markdown`) | Downloads formatted audit report |
+| 7 | Open **Audit Logs** (`/logs`) | Inspect pipeline latency telemetry & export CSV |
 
 ---
 
