@@ -16,6 +16,7 @@ import {
   FileText,
   ArrowRight,
   CheckCircle2,
+  X,
 } from 'lucide-react';
 import type { Entity, EntityType } from '../../lib/hybridAi';
 import { parseLocalFile } from '../../lib/fileParser';
@@ -38,6 +39,7 @@ interface LeftScrubbingPaneProps {
   localLatency: number;
   engineUsed: string;
   onLoadSample: (contractId: string) => void;
+  onClearWorkspace: () => void;
 }
 
 const TOKEN_BADGE_COLORS: Record<string, string> = {
@@ -64,6 +66,7 @@ export default function LeftScrubbingPane({
   localLatency,
   engineUsed,
   onLoadSample,
+  onClearWorkspace,
 }: LeftScrubbingPaneProps) {
   const [viewMode, setViewMode] = useState<'split' | 'diff'>('split');
   const [customWord, setCustomWord] = useState('');
@@ -120,6 +123,14 @@ export default function LeftScrubbingPane({
     if (!file) return;
     void processFile(file);
   };
+
+  const handleClearWorkspace = () => {
+    fileInputRef.current && (fileInputRef.current.value = '');
+    onClearWorkspace();
+  };
+
+  // Disable Clear when there's nothing to clear: no raw text, no entities, no sanitized output
+  const canClear = rawText.trim() !== '' || entities.length > 0 || sanitizedText !== '';
 
   const renderHighlightedSanitized = () => {
     if (!scanComplete || !sanitizedText) {
@@ -372,6 +383,16 @@ export default function LeftScrubbingPane({
                     <span className="hidden sm:inline">
                       {isParsingFile ? 'Parsing...' : 'Upload'}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canClear}
+                    onClick={handleClearWorkspace}
+                    className="gv-btn-ghost gv-btn-sm gap-1.5 border border-gv-border-primary bg-gv-bg-tertiary/70 hover:border-gv-accent-500/50 opacity-50 hover:opacity-100 transition-opacity disabled:cursor-not-allowed"
+                    title="Clear workspace"
+                  >
+                    <X className="w-3.5 h-3.5 text-gv-text-tertiary" />
+                    <span className="hidden sm:inline">Clear</span>
                   </button>
                 </div>
               </div>

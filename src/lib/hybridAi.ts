@@ -79,6 +79,64 @@ export function escapeRegex(str: string): string {
 }
 
 /**
+ * Filters out email domains from extracted entities to prevent misclassification.
+ * - Removes any entity whose value is a substring of a detected EMAIL entity
+ *   (e.g., "gmail.com" extracted from "user@gmail.com").
+ * - Removes known public email provider domains when they appear as standalone ORG/LOCATION.
+ */
+export function filterEmailDomains(entities: Entity[], emailEntities: Entity[]): Entity[] {
+  const emailValues = emailEntities.map((e) => e.realValue.toLowerCase());
+  const emailDomains = new Set<string>();
+
+  // Extract domains from email addresses
+  for (const email of emailValues) {
+    const atIndex = email.indexOf('@');
+    if (atIndex !== -1) {
+      emailDomains.add(email.slice(atIndex + 1));
+    }
+  }
+
+  // Known public email provider domains to always filter out
+  const publicEmailDomains = new Set([
+    'gmail.com',
+    'yahoo.com',
+    'outlook.com',
+    'hotmail.com',
+    'icloud.com',
+    'proton.me',
+    'protonmail.com',
+    'aol.com',
+    'msn.com',
+    'live.com',
+    'yahoo.co.uk',
+    'googlemail.com',
+  ]);
+
+  return entities.filter((entity) => {
+    const value = entity.realValue.toLowerCase();
+
+    // Filter if entity value is a substring of any email (e.g., "gmail.com" in "user@gmail.com")
+    for (const email of emailValues) {
+      if (email.includes(value) && email !== value) {
+        return false;
+      }
+    }
+
+    // Filter if entity is a known public email domain
+    if (publicEmailDomains.has(value)) {
+      return false;
+    }
+
+    // Filter if entity is a domain extracted from an email
+    if (emailDomains.has(value)) {
+      return false;
+    }
+
+    return true;
+  });
+}
+
+/**
  * Deterministic post-processing reclassifier for Gemini Nano entities.
  * Runs after on-device extraction to fix common misclassifications:
  * - Schools, institutes, companies, "M/s." prefixed entities → ORG
@@ -209,7 +267,7 @@ export async function warmupNanoSession(): Promise<void> {
 
       cachedNanoSession = await lm.create({
         systemPrompt:
-          'You are a strict PII extractor. Classify each entity into ONE category: PERSON, ORG, or LOCATION. PERSON: only individual human names. ORG: companies, businesses, "M/s." prefix, schools, institutes, universities, government bodies. LOCATION: cities, states, countries, street addresses. NEVER classify schools, institutes, companies, or geographic places as PERSON. Return ONLY a JSON array of objects: {"value": "...", "type": "PERSON|ORG|LOCATION"}. No commentary.',
+          'You are a strict PII extractor. Classify each entity into ONE category: PERSON, ORG, or LOCATION. PERSON: only individual human names. ORG: companies, businesses, "M/s." prefix, schools, institutes, universities, government bodies. LOCATION: cities, states, countries, street addresses. NEVER classify schools, institutes, companies, or geographic places as PERSON. DO NOT extract email domains (e.g., "gmail.com", "yahoo.com") separately from full email addresses. Return ONLY a JSON array of objects: {"value": "...", "type": "PERSON|ORG|LOCATION"}. No commentary.',
       });
       return cachedNanoSession;
     } catch {
@@ -321,6 +379,7 @@ CRITICAL RULES:
 - NEVER classify schools, institutes, companies, or geographic places as PERSON.
 - If an entity is a school, institute, or company → ORG.
 - If it is a city, state, country, or street address → LOCATION.
+- DO NOT extract email domains (e.g., "gmail.com", "yahoo.com") separately from full email addresses. Full emails are handled by a separate regex pass.
 - Return ONLY a JSON array of objects: {"value": "...", "type": "PERSON|ORG|LOCATION"}.
 - Do NOT include standalone US state names, generic legal/contract words, or phrases like "account within".
 - No commentary.
@@ -387,6 +446,7 @@ CRITICAL RULES:
 - NEVER classify schools, institutes, companies, or geographic places as PERSON.
 - If an entity is a school, institute, or company → ORG.
 - If it is a city, state, country, or street address → LOCATION.
+- DO NOT extract email domains (e.g., "gmail.com", "yahoo.com") separately from full email addresses. Full emails are handled by a separate regex pass.
 - Return ONLY a JSON array of objects: {"value": "...", "type": "PERSON|ORG|LOCATION"}.
 - Do NOT include standalone US state names, generic legal/contract words, or phrases like "account within".
 - No commentary.
@@ -448,8 +508,12 @@ ${rawText}`;
       });
     }
 
+    // Filter out email domains from Gemini Nano entities before reclassification
+    const emailEntities = entities.filter((e) => e.type === 'EMAIL');
+    const filteredNanoStaged = filterEmailDomains(nanoStaged, emailEntities);
+
     // Apply deterministic post-processing reclassifier to fix misclassifications
-    const reclassified = reclassifyEntities(nanoStaged);
+    const reclassified = reclassifyEntities(filteredNanoStaged);
 
     entities.push(...reclassified);
     engineUsed = 'Gemini Nano (On-Device)';

@@ -30,6 +30,7 @@ interface AuditWorkbenchProps {
   onRunAudit: () => void;
   onRetryAudit: () => void;
   onLoadSample: (contractId: string) => void;
+  onClearWorkspace: () => void;
 }
 
 export default function AuditWorkbench({
@@ -58,6 +59,7 @@ export default function AuditWorkbench({
   onRunAudit,
   onRetryAudit,
   onLoadSample,
+  onClearWorkspace,
 }: AuditWorkbenchProps) {
   useEffect(() => {
     void warmupNanoSession();
@@ -90,6 +92,7 @@ export default function AuditWorkbench({
           localLatency={localLatency}
           engineUsed={engineUsed}
           onLoadSample={onLoadSample}
+          onClearWorkspace={onClearWorkspace}
         />
 
         <RightAuditPane

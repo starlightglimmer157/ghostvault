@@ -152,6 +152,25 @@ function App() {
     setShowUnmaskedWarning(false);
   };
 
+  const handleClearWorkspace = () => {
+    setRawText('');
+    setContractTitle('Untitled Contract');
+    setActiveContractId('');
+    setScanStatus('idle');
+    setScanError(null);
+    setDetectedEntities([]);
+    setEngineUsed('');
+    setLocalLatency(0);
+    setSanitizedText('');
+    setVaultMap(new Map());
+    setAuditStatus('idle');
+    setAuditError(null);
+    setAuditResult(null);
+    setCloudLatency(0);
+    setShowRehydrated(true);
+    setShowUnmaskedWarning(false);
+  };
+
   const handleLoadSample = (contractId: string) => {
     const contract = sampleContractsMap[contractId];
     if (!contract) return;
@@ -542,6 +561,7 @@ function App() {
                 onRunAudit={handleCloudAudit}
                 onRetryAudit={handleRetryAudit}
                 onLoadSample={handleLoadSample}
+                onClearWorkspace={handleClearWorkspace}
               />
               <StepNav />
             </div>
