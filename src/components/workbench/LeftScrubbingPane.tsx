@@ -42,13 +42,11 @@ interface LeftScrubbingPaneProps {
 
 const TOKEN_BADGE_COLORS: Record<string, string> = {
   PERSON: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
-  DOB: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-  ADDRESS: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-  COMPANY: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+  ORG: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+  LOCATION: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
   EMAIL: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
   PHONE: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
-  ID: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
-  ACCOUNT: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+  CUSTOM: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
 };
 
 export default function LeftScrubbingPane({
@@ -480,13 +478,11 @@ export default function LeftScrubbingPane({
                       className="gv-select gv-input-sm w-full sm:w-auto"
                     >
                       <option value="PERSON">Person</option>
-                      <option value="DOB">Date of Birth</option>
-                      <option value="ADDRESS">Address</option>
-                      <option value="COMPANY">Company</option>
+                      <option value="ORG">Organization</option>
+                      <option value="LOCATION">Location</option>
                       <option value="EMAIL">Email</option>
                       <option value="PHONE">Phone</option>
-                      <option value="ID">ID</option>
-                      <option value="ACCOUNT">Account</option>
+                      <option value="CUSTOM">Custom / Other</option>
                     </select>
                     <button
                       type="submit"

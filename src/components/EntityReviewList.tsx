@@ -9,35 +9,29 @@ interface EntityReviewListProps {
 
 const TYPE_ORDER: EntityType[] = [
   'PERSON',
-  'DOB',
-  'ADDRESS',
-  'COMPANY',
+  'ORG',
+  'LOCATION',
   'EMAIL',
   'PHONE',
-  'ID',
-  'ACCOUNT',
+  'CUSTOM',
 ];
 
 const TYPE_LABELS: Record<EntityType, string> = {
   PERSON: 'Persons',
-  DOB: 'Dates of Birth',
-  ADDRESS: 'Addresses',
-  COMPANY: 'Organizations',
+  ORG: 'Organizations',
+  LOCATION: 'Locations',
   EMAIL: 'Email Addresses',
   PHONE: 'Phone Numbers',
-  ID: 'Government / Tax IDs',
-  ACCOUNT: 'Account Numbers',
+  CUSTOM: 'Custom / Other IDs',
 };
 
 const TYPE_BADGE_CLASSES: Record<EntityType, string> = {
   PERSON: 'gv-badge-dot gv-badge-dot-danger',
-  DOB: 'gv-badge-dot gv-badge-dot-warning',
-  ADDRESS: 'gv-badge-dot gv-badge-dot-warning',
-  COMPANY: 'gv-badge-dot gv-badge-dot-success',
+  ORG: 'gv-badge-dot gv-badge-dot-success',
+  LOCATION: 'gv-badge-dot gv-badge-dot-warning',
   EMAIL: 'gv-badge-dot gv-badge-dot-info',
   PHONE: 'gv-badge-dot gv-badge-dot-primary',
-  ID: 'gv-badge-dot gv-badge-dot-primary',
-  ACCOUNT: 'gv-badge-dot gv-badge-dot-primary',
+  CUSTOM: 'gv-badge-dot gv-badge-dot-primary',
 };
 
 const SOURCE_BADGE_CLASSES = {

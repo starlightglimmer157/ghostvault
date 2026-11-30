@@ -14,13 +14,11 @@ export const CLOUD_MODEL_ID = 'gemini-3.5-flash-lite';
 
 export type EntityType =
   | 'PERSON'
-  | 'ADDRESS'
-  | 'COMPANY'
+  | 'ORG'
+  | 'LOCATION'
   | 'EMAIL'
   | 'PHONE'
-  | 'ID'
-  | 'ACCOUNT'
-  | 'DOB';
+  | 'CUSTOM';
 
 export interface Entity {
   token: string;        // e.g., "[EMAIL_1]", "[PERSON_2]"
@@ -81,9 +79,39 @@ export function escapeRegex(str: string): string {
 }
 
 /**
+ * Deterministic post-processing reclassifier for Gemini Nano entities.
+ * Runs after on-device extraction to fix common misclassifications:
+ * - Schools, institutes, companies, "M/s." prefixed entities → ORG
+ * - Cities, states, countries, street addresses → LOCATION
+ */
+export function reclassifyEntities(entities: Entity[]): Entity[] {
+  const orgKeywords = /\b(M\/s\.?|Co\.?|Ltd\.?|LLC|Inc\.?|Corp\.?|Corporation|Company|LLP|LP|GmbH|School|Institute|University|College|Academy|Hospital|Bank|Ministry|Department|Agency|Authority|Board|Commission|Council|Foundation|Trust|Society|Association|Organization|Organisation|Group|Holdings|Enterprises|Industries|Technologies|Systems|Solutions|Services|Consulting|Partners|Associates|International|Global|National|Federal|State|Municipal|Public|Private|Limited|Pvt\.?|Ltd\.?)\b/i;
+  const locationKeywords = /\b(India|Dubai|UAE|Rajasthan|Al\s+Garhoud|Street|St\.?|Road|Rd\.?|Avenue|Ave\.?|Boulevard|Blvd\.?|Lane|Ln\.?|Drive|Dr\.?|Court|Ct\.?|Way|Terrace|Place|Pl\.?|City|State|Province|Country|District|County|Region|Area|Zone|Sector|Block|Floor|Fl\.?|Suite|Ste\.?|Apartment|Apt\.?|Unit|Building|Bldg\.?|Tower|Complex|Park|Plaza|Center|Centre|Mall|Market|Square|Circle|Crossing|Junction|Intersection|Highway|Hwy\.?|Expressway|Freeway|Turnpike|Parkway|Drive|Lane|Path|Trail|Walk|Alley|Court|Place|Row|Terrace|View|Heights|Hills|Valley|Ridge|Park|Gardens|Estates|Village|Town|Township|Borough|Municipality|Metropolis|Capital)\b/i;
+  const locationCommaPattern = /^[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\s*,\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*$/;
+
+  return entities.map((entity) => {
+    if (entity.type !== 'PERSON') return entity;
+
+    const value = entity.realValue;
+
+    // Check for ORG keywords (companies, schools, institutes, government bodies)
+    if (orgKeywords.test(value)) {
+      return { ...entity, type: 'ORG' as EntityType };
+    }
+
+    // Check for LOCATION patterns (geographic indicators, "City, Country" format)
+    if (locationKeywords.test(value) || locationCommaPattern.test(value.trim())) {
+      return { ...entity, type: 'LOCATION' as EntityType };
+    }
+
+    return entity;
+  });
+}
+
+/**
  * Heuristic guard used before a cloud audit when on-device Gemini Nano did NOT
- * run (regex-only mode). Regex only redacts structured PII (email/phone/SSN/
- * account/DOB), so person names, companies, and street addresses remain in
+ * run (regex-only mode). Regex only redacts structured PII (email/phone/SSN),
+ * so person names, organizations, and locations remain in
  * `sanitizedText`. This returns true when such unmasked content is detected so
  * the caller can block the cloud transmission.
  */
@@ -97,6 +125,18 @@ export function detectPotentialUnmaskedPii(text: string): boolean {
   const unitPattern = /\b(?:Suite|Ste|Apartment|Apt|Unit)\s+[A-Za-z0-9-]+\b/i;
   const zipPattern = /\b\d{5}(?:-\d{4})?\b/;
   if (addressPattern.test(text) || unitPattern.test(text) || zipPattern.test(text)) {
+    return true;
+  }
+
+  // Company/organization indicators
+  const orgPattern = /\b(?:M\/s\.?|Co\.?|Ltd\.?|LLC|Inc\.?|Corp\.?|Corporation|Company|LLP|LP|GmbH|School|Institute|University|College|Academy|Hospital|Bank|Ministry|Department|Agency|Authority|Board|Commission|Council|Foundation|Trust|Society|Association|Organization|Organisation|Group|Holdings|Enterprises|Industries|Technologies|Systems|Solutions|Services|Consulting|Partners|Associates)\b/i;
+  if (orgPattern.test(text)) {
+    return true;
+  }
+
+  // Location indicators (cities, states, countries)
+  const locationPattern = /\b(?:India|Dubai|UAE|Rajasthan|Al\s+Garhoud|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\s*,\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\b/;
+  if (locationPattern.test(text)) {
     return true;
   }
 
@@ -130,9 +170,6 @@ const EMAIL_REGEX = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const PHONE_REGEX = /\b(?:\+?1[-.\s]?)?\(?([0-9]{3})\)?[-.\s]?([0-9]{3})[-.\s]?([0-9]{4})\b/g;
 const SSN_REGEX = /\b[0-9]{3}-[0-9]{2}-[0-9]{4}\b/g;
 const ID_REGEX = /\b(?:Social\s+Security\s+Number|SSN|Tax\s+ID|ID|License|EIN)[-:\s#]*[0-9]{3}-?[0-9]{2}-?[0-9]{4}\b/gi;
-const ACCOUNT_REGEX = /\b(?:Bank\s+Account\s+Number|Account\s+Number|Account|Acct|A\/C|Loan\s+No\.?|LN)[-:\s#]*([A-Z]{2,5}-[0-9]{5,20}|[A-Z0-9-]{6,20})\b/gi;
-const STANDALONE_ACC_REGEX = /\b(?:ACC|ACCT|LN)-[0-9]{5,20}\b/g;
-const DOB_REGEX = /\b(?:Date\s+of\s+Birth|DOB)[-:\s]+(?:[A-Za-z]+\s+\d{1,2},\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b/gi;
 
 // ---------------------------------------------------------------------------
 // Pre-warmed Gemini Nano (LanguageModel) session
@@ -172,7 +209,7 @@ export async function warmupNanoSession(): Promise<void> {
 
       cachedNanoSession = await lm.create({
         systemPrompt:
-          'You are a strict PII extractor. Return ONLY a JSON array of exact PII strings (full person names like "Elena Rodriguez", street addresses, and company/organization names) found in the text. Do NOT include standalone US state names (e.g., "Delaware", "Florida"), generic legal/contract words, or phrases like "account within". No commentary.',
+          'You are a strict PII extractor. Classify each entity into ONE category: PERSON, ORG, or LOCATION. PERSON: only individual human names. ORG: companies, businesses, "M/s." prefix, schools, institutes, universities, government bodies. LOCATION: cities, states, countries, street addresses. NEVER classify schools, institutes, companies, or geographic places as PERSON. Return ONLY a JSON array of objects: {"value": "...", "type": "PERSON|ORG|LOCATION"}. No commentary.',
       });
       return cachedNanoSession;
     } catch {
@@ -228,7 +265,7 @@ export async function runLocalScan(rawText: string): Promise<LocalScanResult> {
     }
   }
 
-  // Detect government/tax IDs & standalone SSNs
+  // Detect government/tax IDs & standalone SSNs (classified as CUSTOM via regex)
   ID_REGEX.lastIndex = 0;
   let idIndex = 1;
   while ((match = ID_REGEX.exec(rawText)) !== null) {
@@ -236,9 +273,9 @@ export async function runLocalScan(rawText: string): Promise<LocalScanResult> {
     if (!seen.has(value)) {
       seen.add(value);
       entities.push({
-        token: `[ID_${idIndex++}]`,
+        token: `[CUSTOM_${idIndex++}]`,
         realValue: value,
-        type: 'ID',
+        type: 'CUSTOM',
         source: 'Regex',
         enabled: true,
       });
@@ -251,58 +288,9 @@ export async function runLocalScan(rawText: string): Promise<LocalScanResult> {
     if (!seen.has(value) && !Array.from(seen).some((s) => s.includes(value))) {
       seen.add(value);
       entities.push({
-        token: `[ID_${idIndex++}]`,
+        token: `[CUSTOM_${idIndex++}]`,
         realValue: value,
-        type: 'ID',
-        source: 'Regex',
-        enabled: true,
-      });
-    }
-  }
-
-  // Detect account numbers
-  ACCOUNT_REGEX.lastIndex = 0;
-  let accountIndex = 1;
-  while ((match = ACCOUNT_REGEX.exec(rawText)) !== null) {
-    const value = match[0];
-    if (!seen.has(value)) {
-      seen.add(value);
-      entities.push({
-        token: `[ACCOUNT_${accountIndex++}]`,
-        realValue: value,
-        type: 'ACCOUNT',
-        source: 'Regex',
-        enabled: true,
-      });
-    }
-  }
-
-  STANDALONE_ACC_REGEX.lastIndex = 0;
-  while ((match = STANDALONE_ACC_REGEX.exec(rawText)) !== null) {
-    const value = match[0];
-    if (!seen.has(value) && !Array.from(seen).some((s) => s.includes(value))) {
-      seen.add(value);
-      entities.push({
-        token: `[ACCOUNT_${accountIndex++}]`,
-        realValue: value,
-        type: 'ACCOUNT',
-        source: 'Regex',
-        enabled: true,
-      });
-    }
-  }
-
-  // Detect Dates of Birth
-  DOB_REGEX.lastIndex = 0;
-  let dobIndex = 1;
-  while ((match = DOB_REGEX.exec(rawText)) !== null) {
-    const value = match[0];
-    if (!seen.has(value)) {
-      seen.add(value);
-      entities.push({
-        token: `[DOB_${dobIndex++}]`,
-        realValue: value,
-        type: 'DOB',
+        type: 'CUSTOM',
         source: 'Regex',
         enabled: true,
       });
@@ -322,11 +310,44 @@ export async function runLocalScan(rawText: string): Promise<LocalScanResult> {
     let rawNanoStrings: string[] = [];
 
     if (cachedNanoSession) {
-      const compactPrompt = `Extract exact person names, street addresses, and company names from this text as a JSON array of strings:\n\n${rawText}`;
+      const compactPrompt = `You are a strict PII extractor. Classify each entity into ONE category: PERSON, ORG, or LOCATION.
+
+Categories:
+- PERSON: ONLY full or partial names of individual human beings (e.g., "Shivmalini Jayaraj", "John Smith").
+- ORG: Companies, businesses, prefix "M/s.", schools, colleges, institutes, universities, government bodies, hospitals, banks, ministries (e.g., "Indian High School, Al Garhoud", "M/s. Jashanmal National Co.", "Mody Institute of Education", "Apollo Hospital", "Reserve Bank of India").
+- LOCATION: Cities, neighborhoods, states, provinces, countries, street addresses (e.g., "Rajasthan, India", "Dubai", "123 Main St, Springfield").
+
+CRITICAL RULES:
+- NEVER classify schools, institutes, companies, or geographic places as PERSON.
+- If an entity is a school, institute, or company → ORG.
+- If it is a city, state, country, or street address → LOCATION.
+- Return ONLY a JSON array of objects: {"value": "...", "type": "PERSON|ORG|LOCATION"}.
+- Do NOT include standalone US state names, generic legal/contract words, or phrases like "account within".
+- No commentary.
+
+Examples:
+Input: "Shivmalini Jayaraj works at M/s. Jashanmal National Co. in Dubai."
+Output: [{"value": "Shivmalini Jayaraj", "type": "PERSON"}, {"value": "M/s. Jashanmal National Co.", "type": "ORG"}, {"value": "Dubai", "type": "LOCATION"}]
+
+Input: "The student attends Indian High School, Al Garhoud, located in Rajasthan, India."
+Output: [{"value": "Indian High School, Al Garhoud", "type": "ORG"}, {"value": "Rajasthan, India", "type": "LOCATION"}]
+
+Input: "Dr. Sarah Chen lives at 123 Main Street, Springfield."
+Output: [{"value": "Sarah Chen", "type": "PERSON"}, {"value": "123 Main Street, Springfield", "type": "LOCATION"}]
+
+Text:
+${rawText}`;
       const responseText = await cachedNanoSession.prompt(compactPrompt, {
         responseConstraint: {
           type: 'array',
-          items: { type: 'string' },
+          items: {
+            type: 'object',
+            properties: {
+              value: { type: 'string' },
+              type: { type: 'string', enum: ['PERSON', 'ORG', 'LOCATION'] },
+            },
+            required: ['value', 'type'],
+          },
         },
       });
       const jsonStr = responseText
@@ -335,7 +356,9 @@ export async function runLocalScan(rawText: string): Promise<LocalScanResult> {
         .replace(/\n?```$/, '');
       const parsed = JSON.parse(jsonStr);
       if (Array.isArray(parsed)) {
-        rawNanoStrings = parsed.filter((s): s is string => typeof s === 'string' && s.trim().length > 1);
+        rawNanoStrings = parsed
+          .map((item) => (typeof item === 'object' && item.value ? `${item.value}|||${item.type}` : ''))
+          .filter((s): s is string => typeof s === 'string' && s.trim().length > 1);
       }
       onDeviceLatencyMs = performance.now() - onDeviceStart;
     } else {
@@ -353,7 +376,33 @@ export async function runLocalScan(rawText: string): Promise<LocalScanResult> {
         });
       }
 
-      const nanoPrompt = `Return ONLY a JSON array of exact PII strings (person names, street addresses, company names) found in the text. Return [] if none.\n\nText:\n${rawText}`;
+      const nanoPrompt = `You are a strict PII extractor. Classify each entity into ONE category: PERSON, ORG, or LOCATION.
+
+Categories:
+- PERSON: ONLY full or partial names of individual human beings (e.g., "Shivmalini Jayaraj", "John Smith").
+- ORG: Companies, businesses, prefix "M/s.", schools, colleges, institutes, universities, government bodies, hospitals, banks, ministries (e.g., "Indian High School, Al Garhoud", "M/s. Jashanmal National Co.", "Mody Institute of Education", "Apollo Hospital", "Reserve Bank of India").
+- LOCATION: Cities, neighborhoods, states, provinces, countries, street addresses (e.g., "Rajasthan, India", "Dubai", "123 Main St, Springfield").
+
+CRITICAL RULES:
+- NEVER classify schools, institutes, companies, or geographic places as PERSON.
+- If an entity is a school, institute, or company → ORG.
+- If it is a city, state, country, or street address → LOCATION.
+- Return ONLY a JSON array of objects: {"value": "...", "type": "PERSON|ORG|LOCATION"}.
+- Do NOT include standalone US state names, generic legal/contract words, or phrases like "account within".
+- No commentary.
+
+Examples:
+Input: "Shivmalini Jayaraj works at M/s. Jashanmal National Co. in Dubai."
+Output: [{"value": "Shivmalini Jayaraj", "type": "PERSON"}, {"value": "M/s. Jashanmal National Co.", "type": "ORG"}, {"value": "Dubai", "type": "LOCATION"}]
+
+Input: "The student attends Indian High School, Al Garhoud, located in Rajasthan, India."
+Output: [{"value": "Indian High School, Al Garhoud", "type": "ORG"}, {"value": "Rajasthan, India", "type": "LOCATION"}]
+
+Input: "Dr. Sarah Chen lives at 123 Main Street, Springfield."
+Output: [{"value": "Sarah Chen", "type": "PERSON"}, {"value": "123 Main Street, Springfield", "type": "LOCATION"}]
+
+Text:
+${rawText}`;
       const nanoResult = await onDeviceModel.generateContent(nanoPrompt);
       onDeviceLatencyMs = performance.now() - onDeviceStart;
 
@@ -364,81 +413,45 @@ export async function runLocalScan(rawText: string): Promise<LocalScanResult> {
       const parsed = JSON.parse(jsonStr);
       if (Array.isArray(parsed)) {
         rawNanoStrings = parsed
-          .map((item) => (typeof item === 'string' ? item : item?.value))
+          .map((item) => (typeof item === 'object' && item.value ? `${item.value}|||${item.type}` : ''))
           .filter((s): s is string => typeof s === 'string' && s.trim().length > 1);
       }
     }
 
-    const US_STATES = new Set([
-      'alabama', 'alaska', 'arizona', 'arkansas', 'california', 'colorado', 'connecticut',
-      'delaware', 'florida', 'georgia', 'hawaii', 'idaho', 'illinois', 'indiana', 'iowa',
-      'kansas', 'kentucky', 'louisiana', 'maine', 'maryland', 'massachusetts', 'michigan',
-      'minnesota', 'mississippi', 'missouri', 'montana', 'nebraska', 'nevada', 'new hampshire',
-      'new jersey', 'new mexico', 'new york', 'north carolina', 'north dakota', 'ohio',
-      'oklahoma', 'oregon', 'pennsylvania', 'rhode island', 'south carolina', 'south dakota',
-      'tennessee', 'texas', 'utah', 'vermont', 'virginia', 'washington', 'west virginia',
-      'wisconsin', 'wyoming',
-    ]);
-    const GENERIC_EXCLUSIONS = new Set(['account within']);
-
-    // 2-letter US state abbreviations (AL–WY) so "MA", "NY", "CA" etc. are
-    // classified as ADDRESS rather than PERSON.
-    const US_STATE_ABBR = new Set([
-      'al', 'ak', 'az', 'ar', 'ca', 'co', 'ct', 'de', 'fl', 'ga', 'hi', 'id',
-      'il', 'in', 'ia', 'ks', 'ky', 'la', 'me', 'md', 'ma', 'mi', 'mn', 'ms',
-      'mo', 'mt', 'ne', 'nv', 'nh', 'nj', 'nm', 'ny', 'nc', 'nd', 'oh', 'ok',
-      'or', 'pa', 'ri', 'sc', 'sd', 'tn', 'tx', 'ut', 'vt', 'va', 'wa', 'wv',
-      'wi', 'wy',
-    ]);
-    const STREET_SUFFIX =
-      /\b(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Lane|Ln|Dr|Drive|Ct|Way|Suite|Ste|Apt|Apartment|Floor|Fl)\b/i;
-    const ZIP_CODE = /\b\d{5}(?:-\d{4})?\b/;
-    const LEADING_NUMBER = /^\s*\d+\s+\S/;
-
-    const isAddress = (value: string, lower: string): boolean =>
-      STREET_SUFFIX.test(value) ||
-      ZIP_CODE.test(value) ||
-      LEADING_NUMBER.test(value) ||
-      US_STATES.has(lower) ||
-      US_STATE_ABBR.has(lower);
-
     const nanoStaged: Entity[] = [];
-    let personIndex = 1, addressIndex = 1, companyIndex = 1;
+    let personIndex = 1, orgIndex = 1, locationIndex = 1;
     for (const val of rawNanoStrings) {
-      const trimmed = val.trim();
-      const lower = trimmed.toLowerCase();
-      if (!trimmed || seen.has(trimmed) || GENERIC_EXCLUSIONS.has(lower)) {
+      const parts = val.split('|||');
+      if (parts.length !== 2) continue;
+      const trimmed = parts[0].trim();
+      const type = parts[1].trim() as EntityType;
+      if (!trimmed || seen.has(trimmed)) {
         continue;
       }
       seen.add(trimmed);
-      if (isAddress(trimmed, lower)) {
-        nanoStaged.push({
-          token: `[ADDRESS_${addressIndex++}]`,
-          realValue: trimmed,
-          type: 'ADDRESS',
-          source: 'Gemini Nano',
-          enabled: true,
-        });
-      } else if (/\b(?:Inc|LLC|Ltd|Corp|Corporation|Company|LLP|LP|GmbH)\b/i.test(trimmed)) {
-        nanoStaged.push({
-          token: `[COMPANY_${companyIndex++}]`,
-          realValue: trimmed,
-          type: 'COMPANY',
-          source: 'Gemini Nano',
-          enabled: true,
-        });
+      let token = '';
+      if (type === 'PERSON') {
+        token = `[PERSON_${personIndex++}]`;
+      } else if (type === 'ORG') {
+        token = `[ORG_${orgIndex++}]`;
+      } else if (type === 'LOCATION') {
+        token = `[LOCATION_${locationIndex++}]`;
       } else {
-        nanoStaged.push({
-          token: `[PERSON_${personIndex++}]`,
-          realValue: trimmed,
-          type: 'PERSON',
-          source: 'Gemini Nano',
-          enabled: true,
-        });
+        continue;
       }
+      nanoStaged.push({
+        token,
+        realValue: trimmed,
+        type,
+        source: 'Gemini Nano',
+        enabled: true,
+      });
     }
 
-    entities.push(...nanoStaged);
+    // Apply deterministic post-processing reclassifier to fix misclassifications
+    const reclassified = reclassifyEntities(nanoStaged);
+
+    entities.push(...reclassified);
     engineUsed = 'Gemini Nano (On-Device)';
   } catch (error) {
     console.warn('On-device Gemini Nano unavailable, falling back to regex only:', error);

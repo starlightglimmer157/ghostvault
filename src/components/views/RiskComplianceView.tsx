@@ -50,7 +50,7 @@ export default function RiskComplianceView({
     {
       title: 'Zero-Leakage Local Tokenization',
       description:
-        'Emails, phone numbers, SSNs/tax IDs, account numbers, and contextual names/addresses are replaced with deterministic placeholders ([PERSON_1], [EMAIL_1]) in browser memory before any cloud call.',
+        'Emails, phone numbers, SSNs/tax IDs, and contextual names, organizations, and locations are replaced with deterministic placeholders ([PERSON_1], [ORG_1], [LOCATION_1], [EMAIL_1]) in browser memory before any cloud call.',
       status: 'Enforced',
       icon: Lock,
       iconBg: 'border-gv-accent-500/40 bg-gv-accent-500/15 text-gv-accent-300',

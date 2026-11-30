@@ -25,13 +25,13 @@ const PIPELINE_STEPS = [
     tagline: 'Regex + Gemini Nano detect identities on-device.',
     icon: ScanLine,
     detail:
-      'Names, emails, phone numbers, addresses, and account IDs are replaced with deterministic tokens before anything is sent anywhere.',
+      'Names, emails, phone numbers, organizations, and locations are replaced with deterministic tokens before anything is sent anywhere.',
     bullets: [
       'Detection runs entirely in the browser',
       'Raw values stay inside the local vault map',
       'Every entity can be reviewed or toggled',
     ],
-    preview: ['[PERSON_1]', '[EMAIL_1]', '[PHONE_1]', '[ADDRESS_1]'],
+    preview: ['[PERSON_1]', '[EMAIL_1]', '[PHONE_1]', '[ORG_1]', '[LOCATION_1]'],
     previewLabel: 'Local payload',
   },
   {
@@ -47,7 +47,7 @@ const PIPELINE_STEPS = [
       'Risk scores and critical clauses in one pass',
       'Works with the cloud model of your choice',
     ],
-    preview: ['"Tenant [PERSON_1] shall pay..."', '"Contact [EMAIL_1] within 7 days"'],
+    preview: ['"Tenant [PERSON_1] shall pay..."', '"Contact [EMAIL_1] within 7 days"', '"Employer [ORG_1] located in [LOCATION_1]"'],
     previewLabel: 'Cloud-safe payload',
   },
   {
@@ -63,7 +63,7 @@ const PIPELINE_STEPS = [
       'Toggle between scrubbed and original views',
       'Audit history stays tied to your session',
     ],
-    preview: ['"Tenant Sarah Chen shall pay..."', '"Contact sarah@example.com within 7 days"'],
+    preview: ['"Tenant Sarah Chen shall pay..."', '"Contact sarah@example.com within 7 days"', '"Employer Acme Corp located in New York, USA"'],
     previewLabel: 'Rehydrated view',
   },
 ] as const;
