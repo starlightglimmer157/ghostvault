@@ -31,6 +31,7 @@ interface AuditWorkbenchProps {
   onRetryAudit: () => void;
   onLoadSample: (contractId: string) => void;
   onClearWorkspace: () => void;
+  onUploadDocument: (name: string, content: string) => void;
 }
 
 export default function AuditWorkbench({
@@ -60,6 +61,7 @@ export default function AuditWorkbench({
   onRetryAudit,
   onLoadSample,
   onClearWorkspace,
+  onUploadDocument,
 }: AuditWorkbenchProps) {
   useEffect(() => {
     void warmupNanoSession();
@@ -93,6 +95,7 @@ export default function AuditWorkbench({
           engineUsed={engineUsed}
           onLoadSample={onLoadSample}
           onClearWorkspace={onClearWorkspace}
+          onUploadDocument={onUploadDocument}
         />
 
         <RightAuditPane

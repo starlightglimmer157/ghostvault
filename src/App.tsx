@@ -11,7 +11,12 @@ import {
   type AuditResult,
 } from './lib/hybridAi';
 import { sampleContracts } from './data/sampleContracts';
-import type { AuditLogEntry, VaultDocument } from './types/workspace';
+import type {
+  AuditLogEntry,
+  VaultComplianceSummary,
+  VaultDocument,
+  VaultDocumentAuditStatus,
+} from './types/workspace';
 import Layout from './components/layout/Layout';
 import AuditWorkbench from './components/workbench/AuditWorkbench';
 import DocumentVault from './components/views/DocumentVault';
@@ -31,9 +36,10 @@ const INITIAL_VAULT_DOCS: VaultDocument[] = sampleContracts.map((c) => ({
   type: c.type,
   content: c.content,
   addedAt: 'Pre-loaded',
-  wordCount: c.content.trim().split(/\s+/).length,
+  wordCount: countWords(c.content),
   estimatedEntities: c.type === 'rental' ? 9 : c.type === 'internship' ? 8 : 7,
   isCustom: false,
+  auditStatus: 'Uploaded',
 }));
 
 function formatTime(): string {
@@ -42,6 +48,43 @@ function formatTime(): string {
     minute: '2-digit',
     second: '2-digit',
   });
+}
+
+function countWords(text: string): number {
+  const trimmed = text.trim();
+  return trimmed ? trimmed.split(/\s+/).length : 0;
+}
+
+function createDocumentId(): string {
+  return `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function summarizeCompliance(result: AuditResult): VaultComplianceSummary {
+  const highRiskCount = result.riskyClauses.filter(
+    (clause) => clause.severity === 'High',
+  ).length;
+  const mediumRiskCount = result.riskyClauses.filter(
+    (clause) => clause.severity === 'Medium',
+  ).length;
+  const lowRiskCount = result.riskyClauses.filter(
+    (clause) => clause.severity === 'Low',
+  ).length;
+
+  let status: VaultComplianceSummary['status'] = 'Compliant';
+  if (highRiskCount > 0 || result.riskScore >= 75) {
+    status = 'Action Required';
+  } else if (mediumRiskCount > 0 || result.riskScore >= 45) {
+    status = 'Review Required';
+  }
+
+  return {
+    status,
+    riskScore: result.riskScore,
+    highRiskCount,
+    mediumRiskCount,
+    lowRiskCount,
+    checkedAt: formatTime(),
+  };
 }
 
 function isRateLimitError(message: string): boolean {
@@ -74,7 +117,7 @@ function App() {
   const demoStarted = useRef(false);
 
   // Tracks the contract currently staged in the local pipeline
-  const [, setActiveContractId] = useState<string>('');
+  const [activeContractId, setActiveContractId] = useState<string>('');
   const [contractTitle, setContractTitle] = useState<string>('Untitled Contract');
 
   // Core Hybrid AI Pipeline state
@@ -103,9 +146,11 @@ function App() {
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
 
-  // Vault documents and audit logs
+  // Vault documents and audit logs. This is the single RAM-backed source of
+  // truth shared by the Workbench and the Document Vault for the whole session.
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
-  const [vaultDocs, setVaultDocs] = useState<VaultDocument[]>(INITIAL_VAULT_DOCS);
+  const [vaultDocuments, setVaultDocuments] =
+    useState<VaultDocument[]>(INITIAL_VAULT_DOCS);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -127,6 +172,99 @@ function App() {
       },
       ...prev,
     ]);
+  };
+
+  // Upsert a vault document by id (preferred) or filename so the same file
+  // never produces duplicate vault entries when uploaded/scanned/audited again.
+  const addVaultDocument = (doc: VaultDocument) => {
+    setVaultDocuments((prev) => {
+      const idIndex = prev.findIndex((item) => item.id === doc.id);
+      if (idIndex >= 0) {
+        return prev.map((item, index) =>
+          index === idIndex ? { ...item, ...doc, id: item.id } : item,
+        );
+      }
+
+      const normalizedName = doc.name.trim().toLowerCase();
+      const nameIndex = prev.findIndex(
+        (item) => item.name.trim().toLowerCase() === normalizedName,
+      );
+      if (nameIndex >= 0) {
+        return prev.map((item, index) =>
+          index === nameIndex ? { ...item, ...doc, id: item.id } : item,
+        );
+      }
+
+      return [doc, ...prev];
+    });
+  };
+
+  const updateVaultDocument = (
+    id: string,
+    patch:
+      | Partial<VaultDocument>
+      | ((doc: VaultDocument) => Partial<VaultDocument>),
+  ) => {
+    if (!id) return;
+    setVaultDocuments((prev) =>
+      prev.map((doc) => {
+        if (doc.id !== id) return doc;
+        const resolved =
+          typeof patch === 'function' ? patch(doc) : patch;
+        return { ...doc, ...resolved };
+      }),
+    );
+  };
+
+  // Register a document as soon as it enters the Workbench. If the same file
+  // is re-uploaded, reuse its id and reset derived scan/audit data when the
+  // text changed. Unchanged documents keep their existing audit results.
+  const registerVaultDocument = (
+    name: string,
+    content: string,
+    options?: { id?: string; type?: VaultDocument['type'] },
+  ): string => {
+    const normalizedName = name.trim() || 'Untitled Document';
+    const existing = options?.id
+      ? vaultDocuments.find((doc) => doc.id === options.id)
+      : vaultDocuments.find(
+          (doc) =>
+            doc.name.trim().toLowerCase() === normalizedName.toLowerCase(),
+        );
+
+    const id = existing?.id ?? options?.id ?? createDocumentId();
+    const contentChanged = !existing || existing.content !== content;
+    const timestamp = formatTime();
+    const status: VaultDocumentAuditStatus = contentChanged
+      ? 'Uploaded'
+      : existing?.auditStatus ?? 'Uploaded';
+
+    const doc: VaultDocument = {
+      id,
+      name: normalizedName,
+      type: existing?.type ?? options?.type ?? 'custom',
+      content,
+      addedAt: existing?.addedAt ?? timestamp,
+      wordCount: countWords(content),
+      estimatedEntities: contentChanged
+        ? 0
+        : existing?.estimatedEntities ?? 0,
+      isCustom: existing?.isCustom ?? options?.type === undefined,
+      sanitizedText: contentChanged ? undefined : existing?.sanitizedText,
+      entities: contentChanged ? undefined : existing?.entities,
+      tokenCount: contentChanged
+        ? 0
+        : existing?.tokenCount ?? existing?.estimatedEntities ?? 0,
+      auditStatus: status,
+      engineUsed: contentChanged ? '' : existing?.engineUsed,
+      auditResult: contentChanged ? null : existing?.auditResult ?? null,
+      riskScore: contentChanged ? null : existing?.riskScore ?? null,
+      compliance: contentChanged ? undefined : existing?.compliance,
+      updatedAt: timestamp,
+    };
+
+    addVaultDocument(doc);
+    return id;
   };
 
   const resetPipelineForText = (
@@ -174,6 +312,10 @@ function App() {
   const handleLoadSample = (contractId: string) => {
     const contract = sampleContractsMap[contractId];
     if (!contract) return;
+    registerVaultDocument(contract.name, contract.content, {
+      id: contract.id,
+      type: contract.type,
+    });
     resetPipelineForText(contract.content, contract.name, contract.id);
     navigate('/workbench');
     appendLog({
@@ -184,11 +326,33 @@ function App() {
       status: 'success',
     });
     // Populate live detection data immediately so every page has content.
-    void runScanForText(contract.content);
+    void runScanForText(contract.content, contract.id);
   };
 
   const handleOpenVaultDoc = (doc: VaultDocument) => {
     resetPipelineForText(doc.content, doc.name, doc.id);
+
+    if (doc.entities && doc.entities.length > 0) {
+      const enabledEntities = doc.entities.filter((entity) => entity.enabled);
+      const tokenized = tokenizeText(doc.content, enabledEntities);
+      setDetectedEntities(doc.entities);
+      setSanitizedText(doc.sanitizedText ?? tokenized.sanitizedText);
+      setVaultMap(tokenized.vaultMap);
+      setEngineUsed(doc.engineUsed ?? 'Stored Local Scan');
+      setLocalLatency(0);
+      setScanStatus('complete');
+
+      if (doc.auditStatus === 'Audited' && doc.auditResult) {
+        setAuditResult(doc.auditResult);
+        setCloudLatency(0);
+        setAuditStatus('complete');
+      }
+    } else {
+      // Documents created before the shared vault existed, or ones that were
+      // never scanned, are scanned again so the Workbench is fully hydrated.
+      void runScanForText(doc.content, doc.id);
+    }
+
     navigate('/workbench');
     appendLog({
       stage: 'Ingestion',
@@ -200,23 +364,22 @@ function App() {
   };
 
   const handleAddVaultDoc = (name: string, content: string) => {
-    const newDoc: VaultDocument = {
-      id: `custom-${Date.now()}`,
-      name,
-      type: 'custom',
-      content,
-      addedAt: formatTime(),
-      wordCount: content.trim().split(/\s+/).length,
-      estimatedEntities: 0,
-      isCustom: true,
-    };
-    setVaultDocs((prev) => [newDoc, ...prev]);
-    resetPipelineForText(content, name, newDoc.id);
+    const id = registerVaultDocument(name, content);
+    resetPipelineForText(content, name, id);
     navigate('/workbench');
+    appendLog({
+      stage: 'Ingestion',
+      action: `Uploaded "${name}"`,
+      engine: 'Browser Memory',
+      detail: `${countWords(content)} words staged locally • Added to Document Vault`,
+      status: 'success',
+    });
   };
 
-  const runScanForText = async (text: string) => {
+  const runScanForText = async (text: string, documentId?: string) => {
     if (!text.trim()) return;
+    const targetDocId = documentId || activeContractId;
+
     setScanStatus('scanning');
     setScanError(null);
     try {
@@ -226,15 +389,41 @@ function App() {
       setEngineUsed(result.engineUsed);
       setLocalLatency(totalLocalMs);
 
+      const enabledEntities = result.entities.filter((e) => e.enabled);
       const { sanitizedText: st, vaultMap: vm } = tokenizeText(
         text,
-        result.entities.filter((e) => e.enabled),
+        enabledEntities,
       );
       setSanitizedText(st);
       setVaultMap(vm);
       setScanStatus('complete');
 
-      const enabledCount = result.entities.filter((e) => e.enabled).length;
+      // Mirror the finished local scan into the shared vault entry. This is an
+      // update of the same document (never a second entry).
+      if (targetDocId) {
+        updateVaultDocument(targetDocId, (doc) => {
+          const contentChanged = doc.content !== text;
+          return {
+            content: text,
+            wordCount: countWords(text),
+            sanitizedText: st,
+            entities: result.entities,
+            tokenCount: enabledEntities.length,
+            estimatedEntities: enabledEntities.length,
+            engineUsed: result.engineUsed,
+            auditStatus:
+              !contentChanged && doc.auditStatus === 'Audited'
+                ? 'Audited'
+                : 'Redacted',
+            auditResult: contentChanged ? null : doc.auditResult ?? null,
+            riskScore: contentChanged ? null : doc.riskScore ?? null,
+            compliance: contentChanged ? undefined : doc.compliance,
+            updatedAt: formatTime(),
+          };
+        });
+      }
+
+      const enabledCount = enabledEntities.length;
       appendLog({
         stage: 'Local Redaction',
         action: `Scrubbed ${enabledCount} PII entities locally`,
@@ -261,7 +450,21 @@ function App() {
   };
 
   const handleLocalScan = () => {
-    void runScanForText(rawText);
+    if (!rawText.trim()) return;
+
+    // Manually pasted text still needs a vault identity so its scan results
+    // can be tracked and reviewed later in the current session.
+    const documentId =
+      activeContractId ||
+      registerVaultDocument(
+        contractTitle.trim() && contractTitle !== 'Untitled Contract'
+          ? contractTitle
+          : `Pasted Contract ${formatTime()}`,
+        rawText,
+      );
+    if (!activeContractId) setActiveContractId(documentId);
+
+    void runScanForText(rawText, documentId);
   };
 
   // Any edit to the raw text invalidates the entire downstream pipeline so the
@@ -281,6 +484,25 @@ function App() {
     setAuditResult(null);
     setCloudLatency(0);
     setShowUnmaskedWarning(false);
+
+    // An edit invalidates every derived artefact. Keep the shared vault entry
+    // in lockstep so it never advertises stale scan/audit output.
+    if (activeContractId) {
+      updateVaultDocument(activeContractId, {
+        content: newText,
+        wordCount: countWords(newText),
+        sanitizedText: undefined,
+        entities: undefined,
+        tokenCount: 0,
+        estimatedEntities: 0,
+        engineUsed: '',
+        auditStatus: 'Uploaded',
+        auditResult: null,
+        riskScore: null,
+        compliance: undefined,
+        updatedAt: formatTime(),
+      });
+    }
   };
 
   // A completed audit is only valid for the exact entity set / vault map that
@@ -290,17 +512,36 @@ function App() {
     if (auditStatus === 'complete') {
       setAuditStatus('idle');
       setAuditResult(null);
+      if (activeContractId) {
+        updateVaultDocument(activeContractId, {
+          auditStatus: 'Redacted',
+          auditResult: null,
+          riskScore: null,
+          compliance: undefined,
+          updatedAt: formatTime(),
+        });
+      }
     }
   };
 
   const syncTokenization = (nextEntities: Entity[]) => {
     if (scanStatus !== 'complete') return;
+    const enabledEntities = nextEntities.filter((e) => e.enabled);
     const { sanitizedText: st, vaultMap: vm } = tokenizeText(
       rawText,
-      nextEntities.filter((e) => e.enabled),
+      enabledEntities,
     );
     setSanitizedText(st);
     setVaultMap(vm);
+    if (activeContractId) {
+      updateVaultDocument(activeContractId, {
+        sanitizedText: st,
+        entities: nextEntities,
+        tokenCount: enabledEntities.length,
+        estimatedEntities: enabledEntities.length,
+        updatedAt: formatTime(),
+      });
+    }
   };
 
   const handleToggleEntity = (token: string) => {
@@ -388,6 +629,12 @@ function App() {
     }
     setShowUnmaskedWarning(false);
 
+    // Capture the document identity up front so async completions always
+    // update the same vault entry even if navigation happens mid-request.
+    const targetDocId = activeContractId;
+    const auditedEntities = detectedEntities;
+    const auditedEnabledCount = auditedEntities.filter((e) => e.enabled).length;
+
     setAuditStatus('auditing');
     setAuditError(null);
     try {
@@ -417,6 +664,23 @@ function App() {
       setAuditResult(result);
       setCloudLatency(latencyMs);
       setAuditStatus('complete');
+
+      if (targetDocId) {
+        updateVaultDocument(targetDocId, {
+          content: rawText,
+          wordCount: countWords(rawText),
+          sanitizedText,
+          entities: auditedEntities,
+          tokenCount: auditedEnabledCount,
+          estimatedEntities: auditedEnabledCount,
+          engineUsed,
+          auditStatus: 'Audited',
+          auditResult: result,
+          riskScore: result.riskScore,
+          compliance: summarizeCompliance(result),
+          updatedAt: formatTime(),
+        });
+      }
 
       const criticalCount = result.riskyClauses.filter(
         (c) => c.severity === 'High',
@@ -469,6 +733,10 @@ function App() {
     if (!contract) return;
 
     demoStarted.current = true;
+    registerVaultDocument(contract.name, contract.content, {
+      id: contract.id,
+      type: contract.type,
+    });
     resetPipelineForText(contract.content, contract.name, contract.id);
     appendLog({
       stage: 'Ingestion',
@@ -477,7 +745,7 @@ function App() {
       detail: 'Sample staged locally and queued for on-device scrubbing',
       status: 'success',
     });
-    void runScanForText(contract.content);
+    void runScanForText(contract.content, contract.id);
   }, [location.pathname, location.search]);
 
   const piiCount = useMemo(
@@ -562,6 +830,7 @@ function App() {
                 onRetryAudit={handleRetryAudit}
                 onLoadSample={handleLoadSample}
                 onClearWorkspace={handleClearWorkspace}
+                onUploadDocument={handleAddVaultDoc}
               />
               <StepNav />
             </div>
@@ -573,7 +842,7 @@ function App() {
           element={
             <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
               <DocumentVault
-                documents={vaultDocs}
+                documents={vaultDocuments}
                 onOpenDocument={handleOpenVaultDoc}
                 onAddDocument={handleAddVaultDoc}
                 onLoadSample={handleLoadSample}

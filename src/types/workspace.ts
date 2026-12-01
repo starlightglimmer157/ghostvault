@@ -38,13 +38,38 @@ export interface AuditLogEntry {
   status: 'success' | 'warning' | 'error';
 }
 
+export type VaultDocumentAuditStatus = 'Uploaded' | 'Redacted' | 'Audited';
+
+export interface VaultComplianceSummary {
+  status: 'Pending' | 'Compliant' | 'Review Required' | 'Action Required';
+  riskScore: number | null;
+  highRiskCount: number;
+  mediumRiskCount: number;
+  lowRiskCount: number;
+  checkedAt: string;
+}
+
 export interface VaultDocument {
   id: string;
   name: string;
   type: SampleContract['type'] | 'custom';
+  /** Raw, unredacted document text. */
   content: string;
   addedAt: string;
   wordCount: number;
   estimatedEntities: number;
   isCustom?: boolean;
+  /** Redacted payload produced by the local scan. */
+  sanitizedText?: string;
+  /** Entities detected by the most recent local scan. */
+  entities?: Entity[];
+  /** Number of enabled entities replaced in the sanitized payload. */
+  tokenCount?: number;
+  auditStatus?: VaultDocumentAuditStatus;
+  engineUsed?: string;
+  /** Full cloud audit findings (risk clauses, hidden traps, negotiation tips). */
+  auditResult?: AuditResult | null;
+  riskScore?: number | null;
+  compliance?: VaultComplianceSummary;
+  updatedAt?: string;
 }

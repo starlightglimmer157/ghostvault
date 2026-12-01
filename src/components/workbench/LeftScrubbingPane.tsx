@@ -40,6 +40,7 @@ interface LeftScrubbingPaneProps {
   engineUsed: string;
   onLoadSample: (contractId: string) => void;
   onClearWorkspace: () => void;
+  onUploadDocument: (name: string, content: string) => void;
 }
 
 const TOKEN_BADGE_COLORS: Record<string, string> = {
@@ -67,6 +68,7 @@ export default function LeftScrubbingPane({
   engineUsed,
   onLoadSample,
   onClearWorkspace,
+  onUploadDocument,
 }: LeftScrubbingPaneProps) {
   const [viewMode, setViewMode] = useState<'split' | 'diff'>('split');
   const [customWord, setCustomWord] = useState('');
@@ -101,7 +103,9 @@ export default function LeftScrubbingPane({
     setFileError(null);
     try {
       const text = await parseLocalFile(file);
-      onTextChange(text);
+      // Register the parsed file in the shared vault first, then stage it in
+      // the Workbench. The vault entry is updated by the scan/audit pipeline.
+      onUploadDocument(file.name, text);
     } catch (err) {
       setFileError(err instanceof Error ? err.message : 'Failed to parse file.');
     } finally {

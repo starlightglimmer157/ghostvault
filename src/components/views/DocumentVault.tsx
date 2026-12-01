@@ -11,9 +11,52 @@ import {
   Sparkles,
   Loader2,
 } from 'lucide-react';
-import type { VaultDocument } from '../../types/workspace';
+import type {
+  VaultDocument,
+  VaultDocumentAuditStatus,
+} from '../../types/workspace';
 import { sampleContracts } from '../../data/sampleContracts';
 import { parseLocalFile } from '../../lib/fileParser';
+
+const STATUS_BADGES: Record<VaultDocumentAuditStatus, string> = {
+  Uploaded: 'gv-badge-secondary',
+  Redacted: 'gv-badge-success',
+  Audited: 'gv-badge-primary',
+};
+
+const COMPLIANCE_BADGES: Record<string, string> = {
+  Pending: 'gv-badge-secondary',
+  Compliant: 'gv-badge-success',
+  'Review Required': 'gv-badge-warning',
+  'Action Required': 'gv-badge-danger',
+};
+
+function getAuditStatus(doc: VaultDocument): VaultDocumentAuditStatus {
+  if (doc.auditStatus) return doc.auditStatus;
+  return (doc.tokenCount ?? doc.estimatedEntities) > 0 ? 'Redacted' : 'Uploaded';
+}
+
+function getTokenCount(doc: VaultDocument): number {
+  return typeof doc.tokenCount === 'number'
+    ? doc.tokenCount
+    : doc.estimatedEntities;
+}
+
+function getTokenLabel(doc: VaultDocument): string {
+  if (typeof doc.tokenCount === 'number') {
+    return `${doc.tokenCount} tokens`;
+  }
+  if (doc.estimatedEntities > 0) {
+    return `~${doc.estimatedEntities} PII`;
+  }
+  return 'Scan for PII';
+}
+
+function getRiskClass(score: number): string {
+  if (score >= 70) return 'text-gv-danger-400';
+  if (score >= 45) return 'text-gv-warning-400';
+  return 'text-gv-success-400';
+}
 
 interface DocumentVaultProps {
   documents: VaultDocument[];
@@ -44,7 +87,7 @@ export default function DocumentVault({
     setFileError(null);
     try {
       const content = await parseLocalFile(file);
-      onAddDocument(file.name.replace(/\.[^.]+$/, ''), content);
+      onAddDocument(file.name, content);
     } catch (err) {
       setFileError(err instanceof Error ? err.message : 'Failed to parse file.');
     } finally {
@@ -64,7 +107,13 @@ export default function DocumentVault({
     .sort((a, b) => {
       const aVal = a[sortBy as keyof VaultDocument];
       const bVal = b[sortBy as keyof VaultDocument];
-      if (aVal === undefined || bVal === undefined) return 0;
+      if (
+        aVal === undefined ||
+        aVal === null ||
+        bVal === undefined ||
+        bVal === null
+      )
+        return 0;
       if (aVal < bVal) return sortDir === 'asc' ? -1 : 1;
       if (aVal > bVal) return sortDir === 'asc' ? 1 : -1;
       return 0;
@@ -229,6 +278,11 @@ export default function DocumentVault({
                       <div className="w-9 h-9 rounded-lg bg-gv-bg-tertiary border border-gv-border-primary flex items-center justify-center shrink-0">
                         <FileText className="w-4 h-4 text-gv-accent-400" />
                       </div>
+                      <span
+                        className={`gv-badge ${STATUS_BADGES[getAuditStatus(doc)]}`}
+                      >
+                        {getAuditStatus(doc)}
+                      </span>
                     </div>
 
                     <div>
@@ -255,18 +309,38 @@ export default function DocumentVault({
                         {doc.content.slice(0, 600)}
                         {doc.content.length > 600 ? '…' : ''}
                       </p>
+                      {doc.sanitizedText && (
+                        <div className="mt-3 border-t border-gv-border-primary pt-2">
+                          <span className="gv-caption uppercase tracking-wider text-gv-success-400">
+                            Redacted payload
+                          </span>
+                          <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-gv-text-tertiary">
+                            {doc.sanitizedText.slice(0, 500)}
+                            {doc.sanitizedText.length > 500 ? '…' : ''}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
 
                   <div className="pt-3 border-t border-gv-border-primary flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-3 gv-caption font-mono text-gv-text-tertiary">
+                    <div className="flex flex-wrap items-center gap-3 gv-caption font-mono text-gv-text-tertiary">
                       <span>{doc.wordCount} words</span>
                       <span className="inline-flex items-center gap-1 text-gv-success-400">
                         <ShieldCheck className="w-3.5 h-3.5" />
-                        {doc.estimatedEntities > 0
-                          ? `~${doc.estimatedEntities} PII`
-                          : 'Scan for PII'}
+                        {getTokenLabel(doc)}
                       </span>
+                      <span title="Added to vault">Added {doc.addedAt}</span>
+                      {doc.riskScore != null && (
+                        <span className={getRiskClass(doc.riskScore)}>
+                          Risk {doc.riskScore}/100
+                        </span>
+                      )}
+                      {doc.compliance && (
+                        <span className={`gv-badge ${COMPLIANCE_BADGES[doc.compliance.status] ?? 'gv-badge-secondary'}`}>
+                          {doc.compliance.status}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1">
@@ -318,17 +392,18 @@ export default function DocumentVault({
                   </th>
                   <th className="py-3 px-4 cursor-pointer hover:text-gv-text-secondary" onClick={() => handleSort('estimatedEntities')}>
                     <div className="flex items-center gap-1.5">
-                      Est. PII Entities
+                      PII Tokens
                       <SortIcon field="estimatedEntities" />
                     </div>
                   </th>
+                  <th className="py-3 px-4">Audit Status</th>
                   <th className="py-3 px-4 sm:px-6 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gv-border-primary gv-body-sm">
                 {filteredDocs.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-10 sm:py-12 text-center">
+                    <td colSpan={5} className="py-10 sm:py-12 text-center">
                       <div className="flex flex-col items-center gap-3 animate-fade-in">
                         <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-gv-accent-500/40 bg-gradient-to-br from-gv-accent-500/20 to-gv-accent-600/10 text-gv-accent-300 shadow-glow">
                           <FileText className="h-6 w-6" />
@@ -377,14 +452,32 @@ export default function DocumentVault({
                             <div className="gv-body-sm font-semibold text-gv-text-primary">
                               {doc.name}
                             </div>
+                            <div className="gv-caption text-gv-text-tertiary">
+                              Added {doc.addedAt}
+                            </div>
                           </td>
                           <td className="py-3.5 px-4 gv-caption font-mono text-gv-text-tertiary">
                             {doc.wordCount} words
                           </td>
                           <td className="py-3.5 px-4 gv-caption font-mono text-gv-success-400">
-                            {doc.estimatedEntities > 0
-                              ? `~${doc.estimatedEntities} entities`
-                              : 'Scan for PII'}
+                            {getTokenLabel(doc)}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className={`gv-badge ${STATUS_BADGES[getAuditStatus(doc)]}`}>
+                                {getAuditStatus(doc)}
+                              </span>
+                              {doc.riskScore != null && (
+                                <span className={`gv-caption font-mono ${getRiskClass(doc.riskScore)}`}>
+                                  Risk {doc.riskScore}/100
+                                </span>
+                              )}
+                              {doc.compliance && (
+                                <span className={`gv-badge ${COMPLIANCE_BADGES[doc.compliance.status] ?? 'gv-badge-secondary'}`}>
+                                  {doc.compliance.status}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="py-3.5 px-4 sm:px-6 text-right">
                             <div className="inline-flex items-center gap-1">
@@ -416,7 +509,7 @@ export default function DocumentVault({
                         </tr>
                         {isExpanded && (
                           <tr className="bg-gv-bg-secondary/40 animate-fade-in">
-                            <td colSpan={4} className="px-4 pb-4 pt-1 sm:px-6">
+                            <td colSpan={5} className="px-4 pb-4 pt-1 sm:px-6">
                               <div className="rounded-xl border border-gv-accent-500/25 bg-gv-bg-tertiary/70 p-4">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="gv-caption uppercase tracking-wider text-gv-text-tertiary">
@@ -430,6 +523,32 @@ export default function DocumentVault({
                                   {doc.content.slice(0, 800)}
                                   {doc.content.length > 800 ? '…' : ''}
                                 </p>
+                                {doc.sanitizedText && (
+                                  <div className="mt-3 border-t border-gv-border-primary pt-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="gv-caption uppercase tracking-wider text-gv-success-400">
+                                        Redacted payload
+                                      </span>
+                                      <span className="gv-caption font-mono text-gv-success-400">
+                                        {getTokenCount(doc)} tokens
+                                      </span>
+                                    </div>
+                                    <p className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-gv-text-tertiary">
+                                      {doc.sanitizedText.slice(0, 600)}
+                                      {doc.sanitizedText.length > 600 ? '…' : ''}
+                                    </p>
+                                  </div>
+                                )}
+                                {doc.auditResult && (
+                                  <div className="mt-3 border-t border-gv-border-primary pt-3">
+                                    <span className="gv-caption uppercase tracking-wider text-gv-accent-300">
+                                      Latest audit finding
+                                    </span>
+                                    <p className="mt-1 text-xs leading-relaxed text-gv-text-secondary">
+                                      {doc.auditResult.summary}
+                                    </p>
+                                  </div>
+                                )}
                               </div>
                             </td>
                           </tr>
